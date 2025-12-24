@@ -1,0 +1,1420 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Gesture Writing Pro</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"></script>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    :root {
+      --primary: #6366f1;
+      --primary-dark: #4f46e5;
+      --secondary: #ec4899;
+      --accent: #06b6d4;
+      --success: #10b981;
+      --warning: #f59e0b;
+      --danger: #ef4444;
+      --bg-dark: #0f172a;
+      --bg-card: #1e293b;
+      --bg-card-hover: #334155;
+      --text-primary: #f8fafc;
+      --text-secondary: #94a3b8;
+      --border: #334155;
+      --glow: rgba(99, 102, 241, 0.5);
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: var(--bg-dark);
+      color: var(--text-primary);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* Animated Background */
+    .bg-animation {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      z-index: -1;
+      overflow: hidden;
+    }
+
+    .bg-animation::before {
+      content: '';
+      position: absolute;
+      width: 200%;
+      height: 200%;
+      top: -50%;
+      left: -50%;
+      background: radial-gradient(circle at 20% 80%, rgba(99, 102, 241, 0.1) 0%, transparent 50%),
+                  radial-gradient(circle at 80% 20%, rgba(236, 72, 153, 0.1) 0%, transparent 50%),
+                  radial-gradient(circle at 50% 50%, rgba(6, 182, 212, 0.05) 0%, transparent 50%);
+      animation: bgRotate 30s linear infinite;
+    }
+
+    @keyframes bgRotate {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
+    /* Header */
+    .header {
+      padding: 1.5rem 2rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border);
+      backdrop-filter: blur(10px);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      font-size: 1.5rem;
+      font-weight: 700;
+    }
+
+    .logo-icon {
+      width: 50px;
+      height: 50px;
+      background: linear-gradient(135deg, var(--primary), var(--secondary));
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.5rem;
+      animation: pulse 2s ease-in-out infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(99, 102, 241, 0.4); }
+      50% { box-shadow: 0 0 0 15px rgba(99, 102, 241, 0); }
+    }
+
+    .status-badge {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.5rem 1rem;
+      background: var(--bg-card);
+      border-radius: 50px;
+      font-size: 0.875rem;
+    }
+
+    .status-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--danger);
+      animation: blink 1s ease-in-out infinite;
+    }
+
+    .status-dot.active {
+      background: var(--success);
+    }
+
+    @keyframes blink {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.5; }
+    }
+
+    /* Main Container */
+    .container {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 2rem;
+      display: grid;
+      grid-template-columns: 1fr 400px;
+      gap: 2rem;
+    }
+
+    /* Video Section */
+    .video-section {
+      display: flex;
+      flex-direction: column;
+      gap: 1.5rem;
+    }
+
+    .video-container {
+      position: relative;
+      border-radius: 20px;
+      overflow: hidden;
+      background: var(--bg-card);
+      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+    }
+
+    .video-wrapper {
+      position: relative;
+      aspect-ratio: 4/3;
+    }
+
+    #video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transform: scaleX(-1);
+    }
+
+    #canvas {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      transform: scaleX(-1);
+    }
+
+    /* Gesture Indicator Overlay */
+    .gesture-overlay {
+      position: absolute;
+      top: 20px;
+      left: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      z-index: 10;
+    }
+
+    .detected-gesture {
+      padding: 0.75rem 1.5rem;
+      background: rgba(99, 102, 241, 0.9);
+      border-radius: 12px;
+      font-size: 1.25rem;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      backdrop-filter: blur(10px);
+      animation: slideIn 0.3s ease;
+      opacity: 0;
+      transform: translateX(-20px);
+    }
+
+    .detected-gesture.show {
+      opacity: 1;
+      transform: translateX(0);
+    }
+
+    @keyframes slideIn {
+      from {
+        opacity: 0;
+        transform: translateX(-20px);
+      }
+      to {
+        opacity: 1;
+        transform: translateX(0);
+      }
+    }
+
+    /* Instructions Panel */
+    .instructions {
+      background: var(--bg-card);
+      border-radius: 16px;
+      padding: 1.5rem;
+    }
+
+    .instructions h3 {
+      margin-bottom: 1rem;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      color: var(--accent);
+    }
+
+    .gesture-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(80px, 1fr));
+      gap: 0.75rem;
+    }
+
+    .gesture-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.25rem;
+      padding: 0.75rem;
+      background: var(--bg-card-hover);
+      border-radius: 12px;
+      font-size: 0.75rem;
+      color: var(--text-secondary);
+      transition: all 0.3s ease;
+      cursor: pointer;
+    }
+
+    .gesture-item:hover {
+      background: var(--primary);
+      color: var(--text-primary);
+      transform: translateY(-2px);
+    }
+
+    .gesture-item.active {
+      background: var(--success);
+      color: var(--text-primary);
+    }
+
+    .gesture-icon {
+      font-size: 1.5rem;
+    }
+
+    /* Sidebar */
+    .sidebar {
+      display: flex;
+      flex-direction: column;
+      gap: 1.5rem;
+    }
+
+    /* Output Section */
+    .output-section {
+      background: var(--bg-card);
+      border-radius: 20px;
+      padding: 1.5rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+
+    .section-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .section-title {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 1.125rem;
+      font-weight: 600;
+    }
+
+    .section-title i {
+      color: var(--primary);
+    }
+
+    .char-count {
+      font-size: 0.875rem;
+      color: var(--text-secondary);
+    }
+
+    #output {
+      width: 100%;
+      min-height: 200px;
+      padding: 1rem;
+      background: var(--bg-dark);
+      border: 2px solid var(--border);
+      border-radius: 12px;
+      color: var(--text-primary);
+      font-family: 'Inter', sans-serif;
+      font-size: 1.125rem;
+      line-height: 1.6;
+      resize: vertical;
+      transition: border-color 0.3s ease;
+    }
+
+    #output:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 4px var(--glow);
+    }
+
+    /* Control Buttons */
+    .controls {
+      display: flex;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.75rem 1.25rem;
+      border: none;
+      border-radius: 10px;
+      font-family: 'Inter', sans-serif;
+      font-size: 0.875rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.3s ease;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--primary), var(--secondary));
+      color: white;
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 10px 20px rgba(99, 102, 241, 0.3);
+    }
+
+    .btn-secondary {
+      background: var(--bg-card-hover);
+      color: var(--text-primary);
+    }
+
+    .btn-secondary:hover {
+      background: var(--border);
+    }
+
+    .btn-danger {
+      background: var(--danger);
+      color: white;
+    }
+
+    .btn-danger:hover {
+      background: #dc2626;
+    }
+
+    .btn-icon {
+      width: 42px;
+      height: 42px;
+      padding: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 10px;
+    }
+
+    /* Stats Card */
+    .stats-card {
+      background: var(--bg-card);
+      border-radius: 20px;
+      padding: 1.5rem;
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 1rem;
+      margin-top: 1rem;
+    }
+
+    .stat-item {
+      background: var(--bg-dark);
+      padding: 1rem;
+      border-radius: 12px;
+      text-align: center;
+    }
+
+    .stat-value {
+      font-size: 1.75rem;
+      font-weight: 700;
+      background: linear-gradient(135deg, var(--primary), var(--accent));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .stat-label {
+      font-size: 0.75rem;
+      color: var(--text-secondary);
+      margin-top: 0.25rem;
+    }
+
+    /* Settings Card */
+    .settings-card {
+      background: var(--bg-card);
+      border-radius: 20px;
+      padding: 1.5rem;
+    }
+
+    .setting-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 1rem 0;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .setting-item:last-child {
+      border-bottom: none;
+      padding-bottom: 0;
+    }
+
+    .setting-info {
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+    }
+
+    .setting-label {
+      font-weight: 500;
+    }
+
+    .setting-desc {
+      font-size: 0.75rem;
+      color: var(--text-secondary);
+    }
+
+    /* Toggle Switch */
+    .toggle {
+      position: relative;
+      width: 50px;
+      height: 26px;
+    }
+
+    .toggle input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    .toggle-slider {
+      position: absolute;
+      cursor: pointer;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: var(--bg-card-hover);
+      border-radius: 26px;
+      transition: 0.3s;
+    }
+
+    .toggle-slider::before {
+      position: absolute;
+      content: '';
+      height: 20px;
+      width: 20px;
+      left: 3px;
+      bottom: 3px;
+      background: white;
+      border-radius: 50%;
+      transition: 0.3s;
+    }
+
+    .toggle input:checked + .toggle-slider {
+      background: var(--primary);
+    }
+
+    .toggle input:checked + .toggle-slider::before {
+      transform: translateX(24px);
+    }
+
+    /* Range Slider */
+    .range-slider {
+      width: 100px;
+      height: 6px;
+      background: var(--bg-card-hover);
+      border-radius: 3px;
+      outline: none;
+      -webkit-appearance: none;
+    }
+
+    .range-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 18px;
+      height: 18px;
+      background: var(--primary);
+      border-radius: 50%;
+      cursor: pointer;
+      transition: 0.3s;
+    }
+
+    .range-slider::-webkit-slider-thumb:hover {
+      transform: scale(1.2);
+    }
+
+    /* History */
+    .history-section {
+      background: var(--bg-card);
+      border-radius: 20px;
+      padding: 1.5rem;
+      max-height: 200px;
+      overflow-y: auto;
+    }
+
+    .history-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      margin-top: 1rem;
+    }
+
+    .history-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0.75rem;
+      background: var(--bg-dark);
+      border-radius: 8px;
+      font-size: 0.875rem;
+    }
+
+    .history-time {
+      color: var(--text-secondary);
+      font-size: 0.75rem;
+    }
+
+    /* Loading State */
+    .loading-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: var(--bg-dark);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+      transition: opacity 0.5s ease;
+    }
+
+    .loading-overlay.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .loading-spinner {
+      width: 60px;
+      height: 60px;
+      border: 4px solid var(--border);
+      border-top-color: var(--primary);
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .loading-text {
+      margin-top: 1.5rem;
+      font-size: 1.125rem;
+      color: var(--text-secondary);
+    }
+
+    /* Toast Notifications */
+    .toast-container {
+      position: fixed;
+      bottom: 2rem;
+      right: 2rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+      z-index: 1000;
+    }
+
+    .toast {
+      padding: 1rem 1.5rem;
+      background: var(--bg-card);
+      border-left: 4px solid var(--primary);
+      border-radius: 8px;
+      box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
+      animation: toastIn 0.3s ease;
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .toast.success {
+      border-left-color: var(--success);
+    }
+
+    .toast.error {
+      border-left-color: var(--danger);
+    }
+
+    @keyframes toastIn {
+      from {
+        opacity: 0;
+        transform: translateX(100px);
+      }
+      to {
+        opacity: 1;
+        transform: translateX(0);
+      }
+    }
+
+    /* Responsive */
+    @media (max-width: 1200px) {
+      .container {
+        grid-template-columns: 1fr;
+      }
+
+      .sidebar {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    @media (max-width: 768px) {
+      .header {
+        flex-direction: column;
+        gap: 1rem;
+        text-align: center;
+      }
+
+      .container {
+        padding: 1rem;
+      }
+
+      .sidebar {
+        grid-template-columns: 1fr;
+      }
+
+      .gesture-grid {
+        grid-template-columns: repeat(4, 1fr);
+      }
+    }
+
+    /* Scrollbar */
+    ::-webkit-scrollbar {
+      width: 8px;
+    }
+
+    ::-webkit-scrollbar-track {
+      background: var(--bg-dark);
+    }
+
+    ::-webkit-scrollbar-thumb {
+      background: var(--border);
+      border-radius: 4px;
+    }
+
+    ::-webkit-scrollbar-thumb:hover {
+      background: var(--text-secondary);
+    }
+
+    /* Hand Visualization */
+    .hand-skeleton {
+      stroke: var(--accent);
+      stroke-width: 3;
+      fill: none;
+    }
+
+    .hand-landmark {
+      fill: var(--primary);
+    }
+
+    .fingertip {
+      fill: var(--secondary);
+    }
+  </style>
+</head>
+<body>
+
+<div class="bg-animation"></div>
+
+<!-- Loading Screen -->
+<div class="loading-overlay" id="loadingOverlay">
+  <div class="loading-spinner"></div>
+  <p class="loading-text">Initializing camera & hand detection...</p>
+</div>
+
+<!-- Header -->
+<header class="header">
+  <div class="logo">
+    <div class="logo-icon">✋</div>
+    <span>Gesture<span style="color: var(--secondary)">Write</span> Pro</span>
+  </div>
+  <div class="status-badge">
+    <span class="status-dot" id="statusDot"></span>
+    <span id="statusText">Initializing...</span>
+  </div>
+</header>
+
+<!-- Main Container -->
+<div class="container">
+  
+  <!-- Video Section -->
+  <div class="video-section">
+    <div class="video-container">
+      <div class="video-wrapper">
+        <video id="video" autoplay playsinline></video>
+        <canvas id="canvas"></canvas>
+        
+        <!-- Gesture Overlay -->
+        <div class="gesture-overlay">
+          <div class="detected-gesture" id="gestureIndicator">
+            <i class="fas fa-hand-paper"></i>
+            <span id="gestureText">Ready</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Instructions -->
+    <div class="instructions">
+      <h3><i class="fas fa-lightbulb"></i> Gesture Guide</h3>
+      <div class="gesture-grid" id="gestureGuide">
+        <div class="gesture-item" data-gesture="1">
+          <span class="gesture-icon">☝️</span>
+          <span>A-E</span>
+        </div>
+        <div class="gesture-item" data-gesture="2">
+          <span class="gesture-icon">✌️</span>
+          <span>F-J</span>
+        </div>
+        <div class="gesture-item" data-gesture="3">
+          <span class="gesture-icon">🤟</span>
+          <span>K-O</span>
+        </div>
+        <div class="gesture-item" data-gesture="4">
+          <span class="gesture-icon">🖐️</span>
+          <span>P-T</span>
+        </div>
+        <div class="gesture-item" data-gesture="5">
+          <span class="gesture-icon">✊</span>
+          <span>U-Z</span>
+        </div>
+        <div class="gesture-item" data-gesture="space">
+          <span class="gesture-icon">👍</span>
+          <span>Space</span>
+        </div>
+        <div class="gesture-item" data-gesture="back">
+          <span class="gesture-icon">👎</span>
+          <span>Delete</span>
+        </div>
+        <div class="gesture-item" data-gesture="clear">
+          <span class="gesture-icon">✋</span>
+          <span>Clear</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Sidebar -->
+  <div class="sidebar">
+    
+    <!-- Output Section -->
+    <div class="output-section">
+      <div class="section-header">
+        <h3 class="section-title">
+          <i class="fas fa-pen-fancy"></i>
+          Your Text
+        </h3>
+        <span class="char-count"><span id="charCount">0</span> chars</span>
+      </div>
+      <textarea id="output" placeholder="Start making gestures to write here..."></textarea>
+      <div class="controls">
+        <button class="btn btn-primary" onclick="copyText()">
+          <i class="fas fa-copy"></i> Copy
+        </button>
+        <button class="btn btn-secondary" onclick="speakText()">
+          <i class="fas fa-volume-up"></i> Speak
+        </button>
+        <button class="btn btn-secondary" onclick="downloadText()">
+          <i class="fas fa-download"></i>
+        </button>
+        <button class="btn btn-danger btn-icon" onclick="clearText()">
+          <i class="fas fa-trash"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- Stats -->
+    <div class="stats-card">
+      <h3 class="section-title">
+        <i class="fas fa-chart-bar"></i>
+        Session Stats
+      </h3>
+      <div class="stats-grid">
+        <div class="stat-item">
+          <div class="stat-value" id="gestureCount">0</div>
+          <div class="stat-label">Gestures</div>
+        </div>
+        <div class="stat-item">
+          <div class="stat-value" id="wordCount">0</div>
+          <div class="stat-label">Words</div>
+        </div>
+        <div class="stat-item">
+          <div class="stat-value" id="accuracy">0%</div>
+          <div class="stat-label">Accuracy</div>
+        </div>
+        <div class="stat-item">
+          <div class="stat-value" id="wpm">0</div>
+          <div class="stat-label">WPM</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Settings -->
+    <div class="settings-card">
+      <h3 class="section-title">
+        <i class="fas fa-cog"></i>
+        Settings
+      </h3>
+      <div class="setting-item">
+        <div class="setting-info">
+          <span class="setting-label">Sound Feedback</span>
+          <span class="setting-desc">Play sound on gesture detection</span>
+        </div>
+        <label class="toggle">
+          <input type="checkbox" id="soundToggle" checked>
+          <span class="toggle-slider"></span>
+        </label>
+      </div>
+      <div class="setting-item">
+        <div class="setting-info">
+          <span class="setting-label">Visual Skeleton</span>
+          <span class="setting-desc">Show hand tracking lines</span>
+        </div>
+        <label class="toggle">
+          <input type="checkbox" id="skeletonToggle" checked>
+          <span class="toggle-slider"></span>
+        </label>
+      </div>
+      <div class="setting-item">
+        <div class="setting-info">
+          <span class="setting-label">Detection Speed</span>
+          <span class="setting-desc">Gesture hold duration</span>
+        </div>
+        <input type="range" class="range-slider" id="speedSlider" min="200" max="1000" value="500">
+      </div>
+    </div>
+
+    <!-- History -->
+    <div class="history-section">
+      <h3 class="section-title">
+        <i class="fas fa-history"></i>
+        Recent Gestures
+      </h3>
+      <div class="history-list" id="historyList">
+        <div class="history-item" style="color: var(--text-secondary); text-align: center; width: 100%;">
+          No gestures yet...
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- Toast Container -->
+<div class="toast-container" id="toastContainer"></div>
+
+<script>
+// DOM Elements
+const video = document.getElementById('video');
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+const output = document.getElementById('output');
+const statusDot = document.getElementById('statusDot');
+const statusText = document.getElementById('statusText');
+const gestureIndicator = document.getElementById('gestureIndicator');
+const gestureText = document.getElementById('gestureText');
+const loadingOverlay = document.getElementById('loadingOverlay');
+const historyList = document.getElementById('historyList');
+
+// Stats
+let stats = {
+  gestures: 0,
+  words: 0,
+  accuracy: 100,
+  startTime: Date.now(),
+  correctGestures: 0,
+  totalAttempts: 0
+};
+
+// State
+let lastGesture = null;
+let gestureStartTime = null;
+let isProcessing = false;
+let handPresent = false;
+let lastCharTime = 0;
+
+// Settings
+const settings = {
+  sound: true,
+  skeleton: true,
+  holdDuration: 500
+};
+
+// Audio Context for sounds
+let audioCtx = null;
+
+function initAudio() {
+  audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+}
+
+function playSound(frequency = 800, duration = 100) {
+  if (!settings.sound || !audioCtx) return;
+  
+  const oscillator = audioCtx.createOscillator();
+  const gainNode = audioCtx.createGain();
+  
+  oscillator.connect(gainNode);
+  gainNode.connect(audioCtx.destination);
+  
+  oscillator.frequency.value = frequency;
+  oscillator.type = 'sine';
+  
+  gainNode.gain.setValueAtTime(0.1, audioCtx.currentTime);
+  gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + duration / 1000);
+  
+  oscillator.start(audioCtx.currentTime);
+  oscillator.stop(audioCtx.currentTime + duration / 1000);
+}
+
+// Gesture Detection Logic
+function getFingerState(landmarks) {
+  // Finger tip and pip indices
+  const fingerTips = [4, 8, 12, 16, 20];
+  const fingerPips = [2, 6, 10, 14, 18];
+  
+  const extended = [];
+  
+  // Thumb (special case - check x position)
+  const thumbTip = landmarks[4];
+  const thumbIp = landmarks[3];
+  const thumbMcp = landmarks[2];
+  const isThumbExtended = Math.abs(thumbTip.x - thumbMcp.x) > 0.05;
+  extended.push(isThumbExtended);
+  
+  // Other fingers - check if tip is above pip (y is inverted)
+  for (let i = 1; i < 5; i++) {
+    const tip = landmarks[fingerTips[i]];
+    const pip = landmarks[fingerPips[i]];
+    extended.push(tip.y < pip.y);
+  }
+  
+  return extended;
+}
+
+function detectGesture(landmarks) {
+  const fingers = getFingerState(landmarks);
+  const [thumb, index, middle, ring, pinky] = fingers;
+  const extendedCount = fingers.filter(f => f).length;
+  
+  // Gesture mapping based on finger combinations
+  if (extendedCount === 0) {
+    return { type: 'fist', char: null, action: 'delete' };
+  }
+  
+  if (thumb && !index && !middle && !ring && !pinky) {
+    return { type: 'thumbsUp', char: ' ', action: 'space' };
+  }
+  
+  if (!thumb && index && !middle && !ring && !pinky) {
+    // Single index finger - cycle through A-E based on angle
+    const angle = Math.atan2(
+      landmarks[8].y - landmarks[5].y,
+      landmarks[8].x - landmarks[5].x
+    );
+    const charIndex = Math.floor(((angle + Math.PI) / (2 * Math.PI)) * 5);
+    const chars = ['A', 'B', 'C', 'D', 'E'];
+    return { type: 'pointing', char: chars[charIndex % 5], action: 'letter' };
+  }
+  
+  if (!thumb && index && middle && !ring && !pinky) {
+    // Peace sign - F-J
+    const distance = Math.sqrt(
+      Math.pow(landmarks[8].x - landmarks[12].x, 2) +
+      Math.pow(landmarks[8].y - landmarks[12].y, 2)
+    );
+    const charIndex = Math.floor(distance * 50) % 5;
+    const chars = ['F', 'G', 'H', 'I', 'J'];
+    return { type: 'peace', char: chars[charIndex], action: 'letter' };
+  }
+  
+  if (!thumb && index && middle && ring && !pinky) {
+    // Three fingers - K-O
+    const avgY = (landmarks[8].y + landmarks[12].y + landmarks[16].y) / 3;
+    const charIndex = Math.floor(avgY * 5) % 5;
+    const chars = ['K', 'L', 'M', 'N', 'O'];
+    return { type: 'three', char: chars[charIndex], action: 'letter' };
+  }
+  
+  if (!thumb && index && middle && ring && pinky) {
+    // Four fingers - P-T
+    const spread = Math.abs(landmarks[8].x - landmarks[20].x);
+    const charIndex = Math.floor(spread * 20) % 5;
+    const chars = ['P', 'Q', 'R', 'S', 'T'];
+    return { type: 'four', char: chars[charIndex], action: 'letter' };
+  }
+  
+  if (thumb && index && middle && ring && pinky) {
+    // Open palm - check for clear gesture (palm facing camera)
+    const palmSize = Math.sqrt(
+      Math.pow(landmarks[0].x - landmarks[9].x, 2) +
+      Math.pow(landmarks[0].y - landmarks[9].y, 2)
+    );
+    if (palmSize > 0.15) {
+      return { type: 'openPalm', char: null, action: 'clear' };
+    }
+    // Otherwise U-Z
+    const wristY = landmarks[0].y;
+    const charIndex = Math.floor(wristY * 6) % 6;
+    const chars = ['U', 'V', 'W', 'X', 'Y', 'Z'];
+    return { type: 'five', char: chars[charIndex], action: 'letter' };
+  }
+  
+  return { type: 'unknown', char: null, action: null };
+}
+
+function processGesture(gesture) {
+  const now = Date.now();
+  
+  // Check cooldown
+  if (now - lastCharTime < settings.holdDuration) return;
+  
+  if (gesture.type === lastGesture) {
+    // Same gesture held
+    if (now - gestureStartTime >= settings.holdDuration) {
+      // Gesture confirmed!
+      executeGesture(gesture);
+      lastCharTime = now;
+      gestureStartTime = now; // Reset for continuous input
+    }
+  } else {
+    // New gesture
+    lastGesture = gesture.type;
+    gestureStartTime = now;
+  }
+  
+  // Update UI
+  updateGestureIndicator(gesture);
+}
+
+function executeGesture(gesture) {
+  stats.gestures++;
+  stats.totalAttempts++;
+  
+  switch (gesture.action) {
+    case 'letter':
+      output.value += gesture.char;
+      playSound(600 + Math.random() * 400, 80);
+      addToHistory(`Letter: ${gesture.char}`);
+      break;
+    case 'space':
+      output.value += ' ';
+      playSound(400, 100);
+      addToHistory('Space');
+      stats.words++;
+      break;
+    case 'delete':
+      output.value = output.value.slice(0, -1);
+      playSound(300, 150);
+      addToHistory('Delete');
+      break;
+    case 'clear':
+      if (output.value.length > 0) {
+        output.value = '';
+        playSound(200, 200);
+        addToHistory('Cleared all');
+        showToast('Text cleared!', 'success');
+      }
+      break;
+  }
+  
+  updateStats();
+}
+
+function updateGestureIndicator(gesture) {
+  gestureIndicator.classList.add('show');
+  
+  const icons = {
+    'pointing': 'fa-hand-point-up',
+    'peace': 'fa-hand-peace',
+    'three': 'fa-hand-scissors',
+    'four': 'fa-hand-paper',
+    'five': 'fa-hand-paper',
+    'fist': 'fa-hand-fist',
+    'thumbsUp': 'fa-thumbs-up',
+    'openPalm': 'fa-hand',
+    'unknown': 'fa-question'
+  };
+  
+  gestureIndicator.querySelector('i').className = `fas ${icons[gesture.type] || 'fa-hand'}`;
+  
+  if (gesture.char) {
+    gestureText.textContent = gesture.char;
+  } else if (gesture.action) {
+    gestureText.textContent = gesture.action.charAt(0).toUpperCase() + gesture.action.slice(1);
+  } else {
+    gestureText.textContent = 'Detecting...';
+  }
+}
+
+function drawHandLandmarks(landmarks) {
+  if (!settings.skeleton) return;
+  
+  const connections = [
+    [0, 1], [1, 2], [2, 3], [3, 4],  // Thumb
+    [0, 5], [5, 6], [6, 7], [7, 8],  // Index
+    [0, 9], [9, 10], [10, 11], [11, 12],  // Middle
+    [0, 13], [13, 14], [14, 15], [15, 16],  // Ring
+    [0, 17], [17, 18], [18, 19], [19, 20],  // Pinky
+    [5, 9], [9, 13], [13, 17]  // Palm
+  ];
+  
+  // Draw connections
+  ctx.strokeStyle = '#06b6d4';
+  ctx.lineWidth = 3;
+  ctx.lineCap = 'round';
+  
+  connections.forEach(([start, end]) => {
+    const startPoint = landmarks[start];
+    const endPoint = landmarks[end];
+    
+    ctx.beginPath();
+    ctx.moveTo(startPoint.x * canvas.width, startPoint.y * canvas.height);
+    ctx.lineTo(endPoint.x * canvas.width, endPoint.y * canvas.height);
+    ctx.stroke();
+  });
+  
+  // Draw landmarks
+  landmarks.forEach((landmark, index) => {
+    const x = landmark.x * canvas.width;
+    const y = landmark.y * canvas.height;
+    
+    // Fingertips are larger and different color
+    const isFingertip = [4, 8, 12, 16, 20].includes(index);
+    
+    ctx.beginPath();
+    ctx.arc(x, y, isFingertip ? 10 : 6, 0, 2 * Math.PI);
+    
+    if (isFingertip) {
+      const gradient = ctx.createRadialGradient(x, y, 0, x, y, 10);
+      gradient.addColorStop(0, '#ec4899');
+      gradient.addColorStop(1, '#6366f1');
+      ctx.fillStyle = gradient;
+    } else {
+      ctx.fillStyle = '#6366f1';
+    }
+    
+    ctx.fill();
+    
+    // Glow effect for fingertips
+    if (isFingertip) {
+      ctx.shadowColor = '#ec4899';
+      ctx.shadowBlur = 15;
+      ctx.fill();
+      ctx.shadowBlur = 0;
+    }
+  });
+}
+
+// Initialize MediaPipe Hands
+const hands = new Hands({
+  locateFile: file => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`
+});
+
+hands.setOptions({
+  maxNumHands: 1,
+  modelComplexity: 1,
+  minDetectionConfidence: 0.7,
+  minTrackingConfidence: 0.5
+});
+
+hands.onResults(results => {
+  // Clear canvas
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  
+  if (results.multiHandLandmarks && results.multiHandLandmarks.length > 0) {
+    const landmarks = results.multiHandLandmarks[0];
+    
+    if (!handPresent) {
+      handPresent = true;
+      statusDot.classList.add('active');
+      statusText.textContent = 'Hand Detected';
+    }
+    
+    // Draw hand
+    drawHandLandmarks(landmarks);
+    
+    // Detect and process gesture
+    const gesture = detectGesture(landmarks);
+    processGesture(gesture);
+    
+    // Highlight active gesture in guide
+    highlightActiveGesture(gesture);
+    
+  } else {
+    handPresent = false;
+    lastGesture = null;
+    gestureStartTime = null;
+    statusDot.classList.remove('active');
+    statusText.textContent = 'No Hand Detected';
+    gestureIndicator.classList.remove('show');
+    
+    // Clear highlights
+    document.querySelectorAll('.gesture-item').forEach(el => el.classList.remove('active'));
+  }
+});
+
+function highlightActiveGesture(gesture) {
+  document.querySelectorAll('.gesture-item').forEach(el => el.classList.remove('active'));
+  
+  const gestureMap = {
+    'pointing': '1',
+    'peace': '2',
+    'three': '3',
+    'four': '4',
+    'five': '5',
+    'thumbsUp': 'space',
+    'fist': 'back',
+    'openPalm': 'clear'
+  };
+  
+  const dataValue = gestureMap[gesture.type];
+  if (dataValue) {
+    const el = document.querySelector(`[data-gesture="${dataValue}"]`);
+    if (el) el.classList.add('active');
+  }
+}
+
+// Camera setup
+async function initCamera() {
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({
+      video: { width: 1280, height: 960, facingMode: 'user' }
+    });
+    
+    video.srcObject = stream;
+    
+    await new Promise(resolve => {
+      video.onloadedmetadata = () => {
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        resolve();
+      };
+    });
+    
+    const camera = new Camera(video, {
+      onFrame: async () => {
+        await hands.send({ image: video });
+      },
+      width: 1280,
+      height: 960
+    });
+    
+    await camera.start();
+    
+    // Hide loading
+    loadingOverlay.classList.add('hidden');
+    showToast('Camera initialized successfully!', 'success');
+    initAudio();
+    
+  } catch (error) {
+    console.error('Camera error:', error);
+    statusText.textContent = 'Camera Error';
+    loadingOverlay.querySelector('.loading-text').textContent = 
+      'Failed to access camera. Please allow camera permissions.';
+    showToast('Camera access denied', 'error');
+  }
+}
+
+// Utility Functions
+function updateStats() {
+  document.getElementById('gestureCount').textContent = stats.gestures;
+  document.getElementById('wordCount').textContent = output.value.split(/\s+/).filter(w => w).length;
+  document.getElementById('charCount').textContent = output.value.length;
+  
+  const elapsed = (Date.now() - stats.startTime) / 60000; // minutes
+  const wpm = elapsed > 0 ? Math.round(stats.words / elapsed) : 0;
+  document.getElementById('wpm').textContent = wpm;
+  
+  const accuracy = stats.totalAttempts > 0 
+    ? Math.round((stats.gestures / stats.totalAttempts) * 100) 
+    : 100;
+  document.getElementById('accuracy').textContent = accuracy + '%';
+}
+
+function addToHistory(text) {
+  const time = new Date().toLocaleTimeString();
+  const item = document.createElement('div');
+  item.className = 'history-item';
+  item.innerHTML = `<span>${text}</span><span class="history-time">${time}</span>`;
+  
+  // Remove placeholder if present
+  if (historyList.children.length === 1 && historyList.children[0].style.color) {
+    historyList.innerHTML = '';
+  }
+  
+  historyList.insertBefore(item, historyList.firstChild);
+  
+  // Keep only last 10 items
+  while (historyList.children.length > 10) {
+    historyList.removeChild(historyList.lastChild);
+  }
+}
+
+function showToast(message, type = 'info') {
+  const toast = document.createElement('div');
+  toast.className = `toast ${type}`;
+  toast.innerHTML = `<i class="fas fa-${type === 'success' ? 'check-circle' : type === 'error' ? 'exclamation-circle' : 'info-circle'}"></i>${message}`;
+  
+  document.getElementById('toastContainer').appendChild(toast);
+  
+  setTimeout(() => {
+    toast.style.opacity = '0';
+    toast.style.transform = 'translateX(100px)';
+    setTimeout(() => toast.remove(), 300);
+  }, 3000);
+}
+
+function copyText() {
+  navigator.clipboard.writeText(output.value);
+  showToast('Copied to clipboard!', 'success');
+  playSound(1000, 100);
+}
+
+function speakText() {
+  if (output.value.trim()) {
+    const utterance = new SpeechSynthesisUtterance(output.value);
+    speechSynthesis.speak(utterance);
+    showToast('Speaking text...', 'success');
+  } else {
+    showToast('No text to speak', 'error');
+  }
+}
+
+function downloadText() {
+  const blob = new Blob([output.value], { type: 'text/plain' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `gesture-writing-${Date.now()}.txt`;
+  a.click();
+  showToast('Downloaded!', 'success');
+}
+
+function clearText() {
+  output.value = '';
+  updateStats();
+  showToast('Text cleared', 'success');
+  playSound(300, 100);
+}
+
+// Settings handlers
+document.getElementById('soundToggle').addEventListener('change', e => {
+  settings.sound = e.target.checked;
+});
+
+document.getElementById('skeletonToggle').addEventListener('change', e => {
+  settings.skeleton = e.target.checked;
+});
+
+document.getElementById('speedSlider').addEventListener('input', e => {
+  settings.holdDuration = parseInt(e.target.value);
+});
+
+// Output monitoring
+output.addEventListener('input', updateStats);
+
+// Initialize
+initCamera();
+</script>
+
+</body>
+</html>
